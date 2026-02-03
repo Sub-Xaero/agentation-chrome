@@ -3,7 +3,7 @@
   "description": "Annotate web page elements for AI coding agents",
   "version": "0.1.0",
   "manifest_version": 3,
-  "permissions": ["storage", "activeTab", "scripting"],
+  "permissions": ["storage", "activeTab", "scripting", "tabs"],
   "action": {
     "default_popup": "popup.html",
     "default_icon": {

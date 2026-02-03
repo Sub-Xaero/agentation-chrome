@@ -20,7 +20,6 @@ import {
 
 // ─── State ──────────────────────────────────────────────────
 
-let activeTabId: number | null = null;
 let isActive = false;
 let annotations: Annotation[] = [];
 let settings: ToolbarSettings = { ...DEFAULT_SETTINGS };
@@ -63,18 +62,19 @@ function el<K extends keyof HTMLElementTagNameMap>(
 }
 
 async function sendToTab(message: MessageType): Promise<unknown> {
-  if (!activeTabId) return null;
+  // Route through the background service worker — it finds the correct
+  // content tab regardless of how the popup was opened.
   try {
-    return await chrome.tabs.sendMessage(activeTabId, message);
+    return await chrome.runtime.sendMessage(message);
   } catch {
-    // Content script may not be loaded yet
+    // Background worker may not be ready
     return null;
   }
 }
 
 async function saveSettings(updated: Partial<ToolbarSettings>): Promise<void> {
   settings = { ...settings, ...updated };
-  await chrome.storage.local.set({ settings });
+  await chrome.storage.local.set({ "agentation-settings": settings });
   await sendToTab({ type: "SET_SETTINGS", settings });
 }
 
@@ -121,8 +121,14 @@ function renderHeader(): HTMLElement {
     title: isActive ? "Disable annotation mode" : "Enable annotation mode",
   });
   toggle.addEventListener("click", async () => {
-    isActive = !isActive;
-    await sendToTab({ type: "TOGGLE_ACTIVE", active: isActive });
+    const desired = !isActive;
+    const response = (await sendToTab({ type: "TOGGLE_ACTIVE", active: desired })) as {
+      success?: boolean;
+      active?: boolean;
+    } | null;
+
+    // Use the content script's actual state if available, otherwise use desired
+    isActive = response?.active ?? desired;
     render();
   });
   right.append(toggle);
@@ -341,38 +347,29 @@ function renderActionBar(): HTMLElement {
 // ─── Initialization ─────────────────────────────────────────
 
 async function init(): Promise<void> {
-  // 1. Get the active tab
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (tab?.id) {
-    activeTabId = tab.id;
-    currentUrl = tab.url ?? "";
+  // 1. Load settings from storage
+  const stored = await chrome.storage.local.get("agentation-settings");
+  if (stored["agentation-settings"]) {
+    settings = { ...DEFAULT_SETTINGS, ...stored["agentation-settings"] };
   }
 
-  // 2. Load settings from storage
-  const stored = await chrome.storage.local.get("settings");
-  if (stored.settings) {
-    settings = { ...DEFAULT_SETTINGS, ...stored.settings };
-  }
-
-  // 3. Request state from the content script
-  if (activeTabId) {
-    try {
-      const response = (await sendToTab({ type: "GET_STATE" })) as {
-        active: boolean;
-        annotations: Annotation[];
-        url: string;
-      } | null;
-      if (response) {
-        isActive = response.active;
-        annotations = response.annotations ?? [];
-        currentUrl = response.url ?? currentUrl;
-      }
-    } catch {
-      // Content script not available on this page
+  // 2. Request state from the content script (relayed via background worker)
+  try {
+    const response = (await sendToTab({ type: "GET_STATE" })) as {
+      active: boolean;
+      annotations: Annotation[];
+      url: string;
+    } | null;
+    if (response) {
+      isActive = response.active;
+      annotations = response.annotations ?? [];
+      currentUrl = response.url ?? "";
     }
+  } catch {
+    // Content script not available on this page
   }
 
-  // 4. Render
+  // 3. Render
   render();
 }
 
@@ -394,8 +391,8 @@ chrome.runtime.onMessage.addListener(
 // ─── Listen for storage changes ─────────────────────────────
 
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && changes.settings?.newValue) {
-    settings = { ...DEFAULT_SETTINGS, ...changes.settings.newValue };
+  if (area === "local" && changes["agentation-settings"]?.newValue) {
+    settings = { ...DEFAULT_SETTINGS, ...changes["agentation-settings"].newValue };
     render();
   }
 });
