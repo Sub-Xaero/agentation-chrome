@@ -395,7 +395,6 @@ function getShadowStyles(): string {
     .agentation-blocking-overlay.active {
       display: block;
       pointer-events: auto;
-      cursor: crosshair;
     }
 
     /* ---- Animations ---- */
@@ -511,10 +510,12 @@ function applySettings(): void {
 
 function updateBlockingOverlay(): void {
   if (!blockingOverlay) return;
-  if (isActive && settings.blockInteractions) {
+  if (isActive) {
     blockingOverlay.classList.add("active");
+    blockingOverlay.style.cursor = settings.blockInteractions ? "crosshair" : "";
   } else {
     blockingOverlay.classList.remove("active");
+    blockingOverlay.style.cursor = "";
   }
 }
 
@@ -594,7 +595,16 @@ function toggleActive(forceState?: boolean): void {
 function handleMouseMove(e: MouseEvent): void {
   if (!isActive || activePopup) return;
 
+  // Temporarily disable overlay pointer-events so elementFromPoint
+  // returns the real page element underneath, not the shadow host.
+  if (blockingOverlay && blockingOverlay.classList.contains("active")) {
+    blockingOverlay.style.pointerEvents = "none";
+  }
   const target = document.elementFromPoint(e.clientX, e.clientY);
+  if (blockingOverlay) {
+    blockingOverlay.style.pointerEvents = "";
+  }
+
   if (!target || !(target instanceof HTMLElement)) {
     hideHover();
     return;
@@ -662,6 +672,8 @@ function handleClick(e: MouseEvent): void {
   // Check if click was on a shadow DOM element (marker, popup, etc.)
   // The event target for shadow DOM clicks will be the shadow host
   const composedPath = e.composedPath();
+  const actualTarget = composedPath[0] as HTMLElement;
+  const clickedBlockingOverlay = actualTarget === blockingOverlay;
   const clickedShadowElement = composedPath.some((el) => {
     if (el instanceof HTMLElement) {
       return el === shadowHost;
@@ -669,8 +681,10 @@ function handleClick(e: MouseEvent): void {
     return false;
   });
 
-  // If the click is inside our shadow host, let it pass through to shadow DOM handlers
-  if (clickedShadowElement || isOwnElement(target)) {
+  // If the click is inside our shadow host (marker, popup, etc.), let it pass
+  // through to shadow DOM handlers — unless it hit the blocking overlay,
+  // which should be treated as a page click for annotation purposes.
+  if (!clickedBlockingOverlay && (clickedShadowElement || isOwnElement(target))) {
     return;
   }
 
@@ -688,9 +702,9 @@ function handleClick(e: MouseEvent): void {
   // Hide hover while popup is shown
   hideHover();
 
-  // Get the real element under the click (for blocking overlay mode)
+  // Get the real element under the click (overlay captures all clicks)
   let clickTarget = target;
-  if (settings.blockInteractions && blockingOverlay) {
+  if (clickedBlockingOverlay && blockingOverlay) {
     blockingOverlay.style.pointerEvents = "none";
     const realTarget = document.elementFromPoint(e.clientX, e.clientY);
     blockingOverlay.style.pointerEvents = "";
