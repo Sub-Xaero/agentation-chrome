@@ -1146,21 +1146,15 @@ chrome.runtime.onMessage.addListener(
           getPathname(),
           message.detailLevel,
         );
-        navigator.clipboard
-          .writeText(output)
-          .then(() => {
-            sendResponse({ success: true, output });
-            // Auto-clear if enabled
-            if (settings.autoClearAfterCopy) {
-              clearPageAnnotations().then(() => {
-                notifyAnnotationsUpdated();
-              });
-            }
-          })
-          .catch((err) => {
-            sendResponse({ success: false, error: String(err) });
+        // Return the output to the caller (popup) so it can write to clipboard.
+        // The popup has document focus, so clipboard.writeText works there.
+        if (settings.autoClearAfterCopy) {
+          clearPageAnnotations().then(() => {
+            notifyAnnotationsUpdated();
           });
-        return true; // Will respond asynchronously
+        }
+        sendResponse({ success: true, output });
+        return false;
       }
 
       case "SET_SETTINGS": {
