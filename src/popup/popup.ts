@@ -308,10 +308,14 @@ function renderActionBar(): HTMLElement {
   copyBtn.innerHTML = `${ICONS.copy} <span>Copy Output</span>`;
   copyBtn.addEventListener("click", async () => {
     if (!hasAnnotations) return;
-    await sendToTab({
+    const resp = (await sendToTab({
       type: "COPY_OUTPUT",
       detailLevel: settings.outputDetail,
-    });
+    })) as { success?: boolean; output?: string } | null;
+
+    if (resp?.output) {
+      await navigator.clipboard.writeText(resp.output);
+    }
 
     // Visual feedback
     copyBtn.classList.add("copied");
