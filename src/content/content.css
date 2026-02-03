@@ -1,0 +1,29 @@
+/* =============================================================================
+ * Agentation Content Script - Host Element Styles
+ * =============================================================================
+ * Minimal styles for the shadow DOM host element.
+ * All internal UI styles are defined inline within the shadow DOM to ensure
+ * complete isolation from the host page's styles.
+ */
+
+#agentation-shadow-host {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  z-index: 2147483647;
+  pointer-events: none;
+  /* Prevent the host element from affecting page layout */
+  display: block;
+  padding: 0;
+  margin: 0;
+  border: none;
+  overflow: visible;
+}
+
+/*
+ * Note: Elements inside the shadow DOM are styled by the shadow DOM's
+ * internal stylesheet (injected via JS). The host page's CSS cannot
+ * penetrate the shadow boundary, and vice versa.
+ */

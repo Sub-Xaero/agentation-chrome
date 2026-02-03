@@ -1,0 +1,16 @@
+{
+  "name": "agentation-chrome",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Annotate web page elements for AI coding agents",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "vite build --watch --mode development",
+    "clean": "rm -rf dist"
+  },
+  "devDependencies": {
+    "chrome-types": "^0.1.327",
+    "typescript": "^5.5.0",
+    "vite": "^5.4.0"
+  }
+}
