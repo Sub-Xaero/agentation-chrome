@@ -321,10 +321,17 @@ function renderActionBar(): HTMLElement {
     copyBtn.classList.add("copied");
     copyBtn.innerHTML = `${ICONS.check} <span>Copied!</span>`;
 
-    setTimeout(() => {
+    setTimeout(async () => {
       if (settings.autoClearAfterCopy) {
         annotations = [];
         sendToTab({ type: "CLEAR_ANNOTATIONS", url: currentUrl });
+      }
+      if (isActive) {
+        const response = (await sendToTab({ type: "TOGGLE_ACTIVE", active: false })) as {
+          success?: boolean;
+          active?: boolean;
+        } | null;
+        isActive = response?.active ?? false;
       }
       render();
     }, 1200);
